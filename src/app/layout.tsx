@@ -15,7 +15,7 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "Francisco · Produção",
+  title: "Produção · Pizzaria Francisco",
   description: "Produção, perdas e contagens da cozinha da Pizzaria Francisco.",
   robots: { index: false, follow: false },
   icons: { icon: "/favicon.svg" },

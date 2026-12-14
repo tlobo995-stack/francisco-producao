@@ -264,7 +264,19 @@ function calcular(item: Item, entrada: Entrada, kind: "producao" | "perda" | "co
     if (motivo.length < 3 || motivo.length > 300) throw new PedidoErro("Escreva o motivo da perda.", 400);
     reason = motivo;
     lossKind = item.kind === "pizza" || item.kind === "pizza25" ? "pizza" : item.kind === "insumo" ? "insumo" : "benef";
-    if (lossKind === "pizza") breakdown = expandirComida(item.foods, qty);
+    if (item.kind === "pizza25") {
+      breakdown = [
+        {
+          name: item.name,
+          pretty: item.pretty,
+          qty,
+          unit: "UN",
+          saiposId: item.saiposId,
+        },
+      ];
+    } else if (lossKind === "pizza") {
+      breakdown = expandirComida(item.foods, qty);
+    }
   } else if (item.kind === "benef") {
     if (item.principalQty == null || item.yieldQty == null || item.principalQty <= 0) {
       throw new PedidoErro("Este preparo está sem rendimento na ficha.", 400);
@@ -536,7 +548,7 @@ export async function adicionarItem(body: Record<string, unknown>): Promise<Item
     principalName = typeof body.principalName === "string" ? body.principalName.trim().slice(0, 80) : null;
   }
   const foods = kind === "pizza" || kind === "pizza25" ? sanearComidas(body.foods ?? []) : null;
-  const section = kind === "pizza25" || (kind === "benef" && body.section === "maioca") ? "maioca" : kind === "pizza" ? "pizza" : kind === "insumo" ? "insumo" : "recheio";
+  const section = kind === "pizza25" || (kind === "benef" && body.section === "p25") ? "p25" : kind === "pizza" ? "pizza" : kind === "insumo" ? "insumo" : "recheio";
   const id = `n-${randomUUID().slice(0, 8)}`;
   const ordem = await sql<{ n: number }>(`select coalesce(max(sort_order), 0) + 10 as n from items`);
   const batch = limiteReceitas(principalQty, kind);

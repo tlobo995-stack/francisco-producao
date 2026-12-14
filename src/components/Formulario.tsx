@@ -28,7 +28,10 @@ export function Formulario({
   onSave: (body: Record<string, unknown>) => void;
 }) {
   const [data, setData] = useState(registro?.eventDate ?? dataInicial);
-  const [pessoa, setPessoa] = useState(registro?.personName ?? "");
+  const ativosIniciais = pessoas.filter((p) => p.active);
+  const [pessoa, setPessoa] = useState(
+    registro?.personName ?? (ativosIniciais.length === 1 ? ativosIniciais[0].name : ""),
+  );
   const [bruto, setBruto] = useState(campo(registro?.grossQty, registro?.grossUnit ?? item.principalUnit ?? "KG"));
   const [qty, setQty] = useState(campo(registro?.qty, registro?.unit ?? item.unit));
   const [motivo, setMotivo] = useState(registro?.reason ?? "");
@@ -49,11 +52,12 @@ export function Formulario({
   }, [producaoPeso, item, bruto, qty, unidadeBruto]);
 
   const comidas = useMemo(() => {
-    if (modo !== "perda" || (item.kind !== "pizza" && item.kind !== "pizza25")) return [];
+    if (modo !== "perda" || item.kind !== "pizza") return [];
     const n = parseQuantidade(qty, "UN");
     if (n == null) return [];
     return expandirComida(item.foods, n);
   }, [modo, item, qty]);
+  const unidadesProntas = modo === "perda" && item.kind === "pizza25" ? parseQuantidade(qty, "UN") : null;
 
   function salvar() {
     if (!pessoa) {
@@ -140,6 +144,14 @@ export function Formulario({
             ? `Fora da ficha (${textoDesvio(previa.desvio)}). Esperado ${fmt(previa.esperado, item.unit)} ${item.unit}. Dá para salvar mesmo assim.`
             : `Rendimento ${textoDesvio(previa.desvio)}. Esperado ${fmt(previa.esperado, item.unit)} ${item.unit}.`}
           {previa.lote ? ` Lote grande: cerca de ${fmt(previa.usadas)} receitas. Ao salvar, confirme se digitou certo.` : ""}
+        </div>
+      ) : null}
+
+      {unidadesProntas != null ? (
+        <div className="card">
+          <strong>Baixa a pizza pronta, sem os ingredientes</strong>
+          <p>{item.pretty}: {fmt(unidadesProntas, "UN")} UN</p>
+          <p className="ajuda">Cada unidade lançada baixa 1 UN da pizza 25 cm deste sabor.</p>
         </div>
       ) : null}
 

@@ -32,6 +32,28 @@ export function linhasDoDia(regs: Registro[], escopo: "pendente" | "tudo"): Linh
   for (const r of lista) {
     if (escopo === "pendente" && r.status !== "pendente") continue;
     if (r.kind === "perda" && r.lossKind === "pizza" && r.breakdown && r.breakdown.length > 0) {
+      const pronta =
+        r.breakdown.length === 1 &&
+        r.breakdown[0].unit === "UN" &&
+        r.breakdown[0].saiposId != null &&
+        r.breakdown[0].saiposId !== "" &&
+        r.breakdown[0].saiposId === r.saiposId;
+      if (pronta) {
+        linhas.push({
+          data: r.eventDate,
+          hora: r.eventTime,
+          tipo: "Avaria",
+          item: r.itemName,
+          saiposId: r.saiposId ?? "",
+          qty: r.qty,
+          unit: "UN",
+          pessoa: r.personName,
+          status: statusTexto(r.status),
+          motivo: r.reason ?? "",
+          detalhe: "pizza pronta 25 cm · sem ingredientes",
+        });
+        continue;
+      }
       for (const f of r.breakdown) {
         linhas.push({
           data: r.eventDate,
