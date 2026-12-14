@@ -4,6 +4,8 @@ import { sql } from "./db";
 export const SESSAO_SEGUNDOS = 60 * 24 * 60 * 60;
 
 export function codigoEquipe(): string | null {
+  const senha = process.env.FRANCISCO_SENHA?.trim() ?? "";
+  if (senha !== "") return senha;
   const v = process.env.FRANCISCO_ACESSO?.trim() ?? "";
   return v === "" ? null : v;
 }
