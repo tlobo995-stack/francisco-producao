@@ -73,9 +73,10 @@ export async function encerrarSessao(token: string): Promise<void> {
   await sql(`delete from sessions where token_hash = $1`, [hashToken(token)]);
 }
 
-export function ipDe(req: Request): string {
-  const xf = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
-  return (xf || "local").slice(0, 80);
+export function ipDe(_req: Request): string {
+  // Uma conta só para a equipe. Endereços no pedido (X-Forwarded-For e semelhantes)
+  // não separam o limite: trocar o cabeçalho não recomeça as tentativas.
+  return "equipe";
 }
 
 export async function loginBloqueado(ip: string): Promise<boolean> {

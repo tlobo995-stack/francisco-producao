@@ -11,7 +11,7 @@ import {
 } from "@/lib/auth";
 import { checkCsrf } from "@/lib/guard";
 import { falha, objeto } from "@/lib/falha";
-import { json, lerJson } from "@/lib/http";
+import { json, lerJsonCurto } from "@/lib/http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   try {
     const ip = ipDe(req);
     if (await loginBloqueado(ip)) return json({ erro: "Muitas tentativas. Espere alguns minutos." }, 429);
-    const body = objeto(await lerJson(req));
+    const body = objeto(await lerJsonCurto(req, 4_096));
     const senha = typeof body.senha === "string" ? body.senha : "";
     const codigo = codigoEquipe();
     if (!codigo) return json({ erro: "A senha da equipe ainda não está pronta." }, 503);
