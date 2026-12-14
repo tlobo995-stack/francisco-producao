@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Cabecalho } from "@/components/Cabecalho";
 
 export function Entrar() {
   const [senha, setSenha] = useState("");
@@ -32,12 +33,7 @@ export function Entrar() {
 
   return (
     <main className="app">
-      <header className="topo">
-        <div>
-          <h1 className="marca">Francisco · Produção</h1>
-          <p className="sub">Cozinha. A senha é a mesma para a equipe.</p>
-        </div>
-      </header>
+      <Cabecalho sub="Senha da equipe" />
       <form onSubmit={enviar} className="grade">
         <label className="campo">
           Senha da equipe

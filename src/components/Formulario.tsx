@@ -17,7 +17,7 @@ export function Formulario({
   onVoltar,
   onSave,
 }: {
-  modo: "producao" | "perda";
+  modo: "producao" | "perda" | "contagem";
   item: Item;
   registro: Registro | null;
   dataInicial: string;

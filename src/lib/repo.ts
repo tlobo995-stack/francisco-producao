@@ -96,7 +96,7 @@ function itemDe(r: Row): Item {
 function regDe(r: Row): Registro {
   return {
     id: String(r.id),
-    kind: String(r.kind) === "perda" ? "perda" : "producao",
+    kind: String(r.kind) === "perda" ? "perda" : String(r.kind) === "contagem" ? "contagem" : "producao",
     lossKind: txt(r.loss_kind),
     itemId: txt(r.item_id),
     itemName: String(r.item_name),
@@ -222,7 +222,7 @@ type Entrada = {
   confirmarLote?: unknown;
 };
 
-function calcular(item: Item, entrada: Entrada, kind: "producao" | "perda") {
+function calcular(item: Item, entrada: Entrada, kind: "producao" | "perda" | "contagem") {
   const hoje = hojeBelem();
   const data = typeof entrada.data === "string" ? entrada.data : "";
   if (!dataValida(data, hoje)) throw new PedidoErro("A data não pode ser futura.", 400);
@@ -232,6 +232,9 @@ function calcular(item: Item, entrada: Entrada, kind: "producao" | "perda") {
   }
   if (kind === "perda" && !["benef", "pizza", "pizza25", "insumo"].includes(item.kind)) {
     throw new PedidoErro("Esse item não entra como perda.", 400);
+  }
+  if (kind === "contagem" && !["benef", "pizza", "pizza25", "insumo"].includes(item.kind)) {
+    throw new PedidoErro("Esse item não entra como contagem.", 400);
   }
 
   const unidadeQty = item.unit;
@@ -253,7 +256,10 @@ function calcular(item: Item, entrada: Entrada, kind: "producao" | "perda") {
   let lossKind: string | null = null;
   let reason: string | null = null;
 
-  if (kind === "perda") {
+  if (kind === "contagem") {
+    const motivo = typeof entrada.motivo === "string" ? entrada.motivo.trim() : "";
+    reason = motivo === "" ? null : motivo.slice(0, 300);
+  } else if (kind === "perda") {
     const motivo = typeof entrada.motivo === "string" ? entrada.motivo.trim() : "";
     if (motivo.length < 3 || motivo.length > 300) throw new PedidoErro("Escreva o motivo da perda.", 400);
     reason = motivo;
@@ -300,7 +306,7 @@ function resumo(itemName: string, qty: number, unit: string, pessoa: string): st
   return `${itemName} · ${qty} ${unit} · ${pessoa}`.slice(0, 240);
 }
 
-export async function criarRegistro(kind: "producao" | "perda", entrada: Entrada): Promise<Registro> {
+export async function criarRegistro(kind: "producao" | "perda" | "contagem", entrada: Entrada): Promise<Registro> {
   const item = await itemPorId(String(entrada.itemId ?? ""), true);
   const pessoa = await pessoaAtiva(entrada.pessoa);
   const c = calcular(item, entrada, kind);

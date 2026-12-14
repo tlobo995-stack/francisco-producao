@@ -36,7 +36,7 @@ export type Item = {
 
 export type Registro = {
   id: string;
-  kind: "producao" | "perda";
+  kind: "producao" | "perda" | "contagem";
   lossKind: string | null;
   itemId: string | null;
   itemName: string;

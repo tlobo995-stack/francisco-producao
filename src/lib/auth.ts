@@ -8,6 +8,23 @@ export function codigoEquipe(): string | null {
   return v === "" ? null : v;
 }
 
+export function chaveLeitura(): string | null {
+  const v = process.env.FRANCISCO_LEITURA?.trim() ?? "";
+  return v === "" ? null : v;
+}
+
+export function chaveDoPedido(req: Request): string {
+  const direta = req.headers.get("x-francisco-chave")?.trim() ?? "";
+  if (direta !== "") return direta;
+  const auth = req.headers.get("authorization") ?? "";
+  if (auth.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim();
+  return "";
+}
+
+export function chaveConfere(informada: string, esperada: string): boolean {
+  return senhaConfere(informada, esperada);
+}
+
 export function senhaConfere(informada: string, esperada: string): boolean {
   const a = createHash("sha256").update(informada, "utf8").digest();
   const b = createHash("sha256").update(esperada, "utf8").digest();

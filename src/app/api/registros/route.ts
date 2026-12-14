@@ -11,8 +11,8 @@ export async function POST(req: Request) {
   if (negado) return negado;
   try {
     const body = objeto(await lerJson(req));
-    const kind = body.kind === "perda" ? "perda" : body.kind === "producao" ? "producao" : null;
-    if (!kind) return json({ erro: "Escolha produção ou perda." }, 400);
+    const kind = body.kind === "perda" ? "perda" : body.kind === "contagem" ? "contagem" : body.kind === "producao" ? "producao" : null;
+    if (!kind) return json({ erro: "Escolha produção, perda ou contagem." }, 400);
     const registro = await criarRegistro(kind, body);
     return json({ registro }, 201);
   } catch (e) {

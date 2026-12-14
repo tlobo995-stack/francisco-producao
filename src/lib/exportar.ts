@@ -15,6 +15,13 @@ export type Linha = {
   detalhe: string;
 };
 
+export function tipoRotulo(r: { kind: string; lossKind: string | null }): string {
+  if (r.kind === "contagem") return "Contagem";
+  if (r.kind === "perda" && r.lossKind === "pizza") return "Avaria";
+  if (r.kind === "perda") return "Perda";
+  return "Produção";
+}
+
 function statusTexto(s: string): string {
   return s === "lancado" ? "Lançado no Saipos" : "Pendente de lançar";
 }
@@ -49,7 +56,7 @@ export function linhasDoDia(regs: Registro[], escopo: "pendente" | "tudo"): Linh
     linhas.push({
       data: r.eventDate,
       hora: r.eventTime,
-      tipo: r.kind === "producao" ? "Produção" : "Perda",
+      tipo: tipoRotulo(r),
       item: r.itemName,
       saiposId: r.saiposId ?? "",
       qty: r.qty,

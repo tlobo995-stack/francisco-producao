@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Ajustes } from "@/components/Ajustes";
+import { Cabecalho } from "@/components/Cabecalho";
 import { Formulario } from "@/components/Formulario";
+import { tipoRotulo } from "@/lib/exportar";
 import { dataLonga } from "@/lib/dates";
 import { fmt } from "@/lib/format";
 import type { Item, Pessoa, Registro } from "@/lib/types";
 
-type Tela = "inicio" | "producao" | "perda" | "dia" | "ajustes";
+type Tela = "inicio" | "producao" | "perda" | "contagem" | "dia" | "ajustes";
 type Modal = {
   titulo: string;
   texto: string;
@@ -116,7 +118,7 @@ export function Cozinha() {
     setOcupado(true);
     setErro("");
     try {
-      const modo = tela === "perda" ? "perda" : "producao";
+      const modo = tela === "perda" ? "perda" : tela === "contagem" ? "contagem" : "producao";
       const res = await fetch(edit ? `/api/registros/${edit.id}` : "/api/registros", {
         method: edit ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
@@ -286,7 +288,9 @@ export function Cozinha() {
 
   const diaFiltrado = regs.filter((r) => {
     if (filtroTipo === "producao" && r.kind !== "producao") return false;
-    if (filtroTipo === "perda" && r.kind !== "perda") return false;
+    if (filtroTipo === "perda" && !(r.kind === "perda" && r.lossKind !== "pizza")) return false;
+    if (filtroTipo === "avaria" && !(r.kind === "perda" && r.lossKind === "pizza")) return false;
+    if (filtroTipo === "contagem" && r.kind !== "contagem") return false;
     if (filtroStatus === "pendente" && r.status !== "pendente") return false;
     if (filtroStatus === "lancado" && r.status !== "lancado") return false;
     return true;
@@ -296,7 +300,8 @@ export function Cozinha() {
     tela === "inicio" ? "O que a cozinha lançar fica no servidor." :
     tela === "producao" ? "Produção" :
     tela === "perda" ? "Perda" :
-    tela === "dia" ? "O dia" : "Ajustes";
+    tela === "contagem" ? "Contagem" :
+    tela === "dia" ? "Consulta" : "Ajustes";
 
   if (!pronto) {
     return (
@@ -309,15 +314,7 @@ export function Cozinha() {
 
   return (
     <main className="app">
-      <header className="topo">
-        {tela !== "inicio" ? (
-          <button className="voltar" type="button" onClick={voltar}>Voltar</button>
-        ) : null}
-        <div>
-          <h1 className="marca">Francisco · Produção</h1>
-          <p className="sub">{subtitulo}</p>
-        </div>
-      </header>
+      <Cabecalho sub={subtitulo} onVoltar={tela === "inicio" ? undefined : voltar} />
 
       {tela === "inicio" ? (
         <div>
@@ -342,7 +339,8 @@ export function Cozinha() {
           <div className="grade">
             <button className="btn" type="button" onClick={() => { setTela("producao"); setEtapa("lista"); setBusca(""); }}>Lançar produção</button>
             <button className="btn secundario" type="button" onClick={() => { setTela("perda"); setEtapa("escolha"); setPerdaTipo(null); setBusca(""); }}>Lançar perda</button>
-            <button className="btn secundario" type="button" onClick={() => { setTela("dia"); setTexto(""); }}>Ver o dia</button>
+            <button className="btn secundario" type="button" onClick={() => { setTela("contagem"); setEtapa("lista"); setBusca(""); }}>Lançar contagem</button>
+            <button className="btn secundario" type="button" onClick={() => { setTela("dia"); setTexto(""); }}>Consulta</button>
             <button className="fantasma" type="button" onClick={() => setTela("ajustes")}>Ajustes</button>
           </div>
         </div>
@@ -394,9 +392,23 @@ export function Cozinha() {
         </div>
       ) : null}
 
-      {etapa === "form" && item && (tela === "producao" || tela === "perda") ? (
+      {tela === "contagem" && etapa === "lista" ? (
+        <div>
+          <input className="busca" type="search" placeholder="Buscar item" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <div className="lista">
+            {itens.filter((it) => it.active && buscaOk(`${it.pretty} ${it.name}`, busca)).map((it) => (
+              <button key={it.id} className="item" type="button" onClick={() => abrirItem(it)}>
+                <strong>{it.pretty}</strong>
+                <em>{it.unit}</em>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {etapa === "form" && item && (tela === "producao" || tela === "perda" || tela === "contagem") ? (
         <Formulario
-          modo={tela === "perda" ? "perda" : "producao"}
+          modo={tela === "perda" ? "perda" : tela === "contagem" ? "contagem" : "producao"}
           item={item}
           registro={edit}
           dataInicial={data}
@@ -419,6 +431,8 @@ export function Cozinha() {
               ["todos", "Tudo"],
               ["producao", "Produção"],
               ["perda", "Perda"],
+              ["avaria", "Avaria"],
+              ["contagem", "Contagem"],
             ].map(([id, rotulo]) => (
               <button key={id} className="chip" type="button" aria-pressed={filtroTipo === id} onClick={() => setFiltroTipo(id)}>{rotulo}</button>
             ))}
@@ -442,13 +456,15 @@ export function Cozinha() {
             <article key={r.id} className="card">
               <div className="linha">
                 <span className={r.status === "lancado" ? "pill lancado" : "pill pendente"}>
-                  {r.status === "lancado" ? "Lançado no Saipos" : "Pendente de lançar"}
+                  {r.status === "lancado"
+                    ? `Lançado no Saipos${r.launchedAt ? ` em ${new Date(r.launchedAt).toLocaleString("pt-BR", { timeZone: "America/Belem", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}`
+                    : "Pendente de lançar"}
                 </span>
                 <span>{r.eventTime}</span>
               </div>
               <h3>{r.itemName}</h3>
               <p>
-                {r.kind === "producao" ? "Produção" : "Perda"} · {fmt(r.qty, r.unit)} {r.unit}
+                <span className="pill tipo">{tipoRotulo(r)}</span> {fmt(r.qty, r.unit)} {r.unit}
                 {r.grossQty != null ? ` · bruto ${fmt(r.grossQty)} ${r.grossUnit}` : ""}
               </p>
               <p className="ajuda">{r.personName}{r.reason ? ` · ${r.reason}` : ""}{r.launchedBy ? ` · lançado por ${r.launchedBy}` : ""}</p>
@@ -460,7 +476,7 @@ export function Cozinha() {
                     setErro("Esse item não está mais na lista.");
                     return;
                   }
-                  setTela(r.kind === "perda" ? "perda" : "producao");
+                  setTela(r.kind === "perda" ? "perda" : r.kind === "contagem" ? "contagem" : "producao");
                   setItem(alvo);
                   setEdit(r);
                   setEtapa("form");
