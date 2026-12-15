@@ -201,6 +201,18 @@ textarea { min-height: 88px; font-weight: 600; }
 .grade .fantasma { width: 100%; justify-content: center; }
 .card h3 { margin: 0 0 4px; font-size: 1.08rem; }
 .linha { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.passo { display: flex; align-items: center; gap: 8px; }
+.passo button {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--blush);
+  background: var(--white);
+  color: var(--wine);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.passo span { min-width: 1.5rem; text-align: center; font-weight: 700; }
 .pill {
   display: inline-block;
   border-radius: 999px;

@@ -1,4 +1,5 @@
 import { fmt } from "./format";
+import { fraseProducao } from "./producao";
 import type { Registro } from "./types";
 
 export type Linha = {
@@ -72,9 +73,11 @@ export function linhasDoDia(regs: Registro[], escopo: "pendente" | "tudo"): Linh
       continue;
     }
     const detalhe =
-      r.grossQty != null
-        ? `Peso bruto ${fmt(r.grossQty)} ${r.grossUnit ?? ""} · peso limpo ${fmt(r.qty, r.unit)} ${r.unit}`
-        : "";
+      r.kind === "producao"
+        ? fraseProducao(r)
+        : r.grossQty != null
+          ? `Peso bruto ${fmt(r.grossQty)} ${r.grossUnit ?? ""} · peso limpo ${fmt(r.qty, r.unit)} ${r.unit}`
+          : "";
     linhas.push({
       data: r.eventDate,
       hora: r.eventTime,
@@ -117,6 +120,10 @@ export function paraTexto(data: string, linhas: Linha[], escopo: "pendente" | "t
     return `Francisco · Produção\n${titulo}\n\nNada pendente neste dia.\n`;
   }
   const rows = linhas.map((l) => {
+    if (l.tipo === "Produção" && l.detalhe) {
+      const id = l.saiposId ? ` · ID ${l.saiposId}` : "";
+      return `${l.detalhe}${id} · ${l.pessoa}`;
+    }
     const id = l.saiposId ? `ID ${l.saiposId}` : "sem ID";
     const extra = [l.detalhe, l.motivo].filter(Boolean).join(" · ");
     const fim = extra ? ` · ${extra}` : "";

@@ -5,7 +5,9 @@ import { Ajustes } from "@/components/Ajustes";
 import { Cabecalho } from "@/components/Cabecalho";
 import { Formulario } from "@/components/Formulario";
 import { Icone } from "@/components/Icone";
+import { PerdaPizzas } from "@/components/PerdaPizzas";
 import { tipoRotulo } from "@/lib/exportar";
+import { fraseProducao } from "@/lib/producao";
 import { dataLonga } from "@/lib/dates";
 import { fmt } from "@/lib/format";
 import type { Item, Pessoa, Registro } from "@/lib/types";
@@ -112,6 +114,36 @@ export function Cozinha() {
     setEtapa("lista");
     setPerdaTipo(null);
     setBusca("");
+  }
+
+  async function salvarPizzas(body: Record<string, unknown>) {
+    setOcupado(true);
+    setErro("");
+    try {
+      const res = await fetch("/api/registros", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...body, kind: "perda" }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { erro?: string };
+      if (res.status === 401) {
+        location.reload();
+        return;
+      }
+      if (!res.ok) {
+        setErro(payload.erro || "Não salvou. Confira a internet e tente de novo.");
+        return;
+      }
+      setToast("Salvo.");
+      setTela("inicio");
+      setEtapa("lista");
+      setPerdaTipo(null);
+      await carregar(typeof body.data === "string" ? body.data : data);
+    } catch {
+      setErro("Não salvou. Confira a internet e tente de novo.");
+    } finally {
+      setOcupado(false);
+    }
   }
 
   async function enviar(body: Record<string, unknown>, confirmarLote = false) {
@@ -271,9 +303,9 @@ export function Cozinha() {
     const ativos = itens.filter((i) => i.active && (i.kind === "benef" || i.kind === "pizza25") && buscaOk(`${i.pretty} ${i.shortLabel}`, busca));
     return [
       { titulo: "Massa e molho", sub: "", itens: ativos.filter((i) => i.section === "base") },
-      { titulo: "Filé", sub: "Etapa 1, depois etapa 2", itens: ativos.filter((i) => i.chain === "Filé") },
-      { titulo: "Frango", sub: "Etapa 1, depois etapa 2", itens: ativos.filter((i) => i.chain === "Frango") },
-      { titulo: "Camarão", sub: "Etapa 1, depois etapa 2", itens: ativos.filter((i) => i.chain === "Camarão") },
+      { titulo: "Filé", sub: "1: mignon cru → limpo. 2: limpo → pronto", itens: ativos.filter((i) => i.chain === "Filé") },
+      { titulo: "Frango", sub: "1: peito cru → limpo. 2: limpo → desfiado", itens: ativos.filter((i) => i.chain === "Frango") },
+      { titulo: "Camarão", sub: "1: bruto → limpo. 2: limpo → pronto", itens: ativos.filter((i) => i.chain === "Camarão") },
       { titulo: "Outros preparos", sub: "", itens: ativos.filter((i) => i.section === "recheio") },
       { titulo: "Pizzas 25 cm", sub: "", itens: ativos.filter((i) => i.section === "p25") },
     ].filter((g) => g.itens.length > 0);
@@ -403,7 +435,7 @@ export function Cozinha() {
             <span className="acao-icone info"><Icone nome="contagem" /></span>
             <span><strong>Insumo</strong><em>Ingrediente ainda cru</em></span>
           </button>
-          <p className="ajuda">Pizza da casa baixa só a comida da ficha. A de 25 cm baixa 1 UN da pizza pronta do sabor, sem os ingredientes. Caixa, sachê, etiqueta e saco não entram.</p>
+          <p className="ajuda">Na pizza da casa, marque os sabores e um motivo só. Entra a comida da ficha, sem caixa, bobina, adesivo e sachê. A de 25 cm baixa a pizza pronta, em unidades.</p>
         </div>
       ) : null}
 
@@ -411,26 +443,15 @@ export function Cozinha() {
         <div>
           <input className="busca" type="search" placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
           {perdaTipo === "pizza" ? (
-            <>
-              <h2 className="grupo">Pizzas 25 cm<small>Baixa 1 UN da pizza pronta do sabor</small></h2>
-              <div className="lista">
-                {listaPerda.filter((it) => it.kind === "pizza25").map((it) => (
-                  <button key={it.id} className="item" type="button" onClick={() => abrirItem(it)}>
-                    <strong>{it.shortLabel}</strong>
-                    <em>UN · pizza pronta</em>
-                  </button>
-                ))}
-              </div>
-              <h2 className="grupo">Pizzas da Francisco<small>Baixa só a comida da ficha</small></h2>
-              <div className="lista">
-                {listaPerda.filter((it) => it.kind === "pizza").map((it) => (
-                  <button key={it.id} className="item" type="button" onClick={() => abrirItem(it)}>
-                    <strong>{it.pretty}</strong>
-                    <em>UN</em>
-                  </button>
-                ))}
-              </div>
-            </>
+            <PerdaPizzas
+              itens={listaPerda}
+              pessoas={pessoas}
+              dataInicial={data}
+              hoje={hoje}
+              ocupado={ocupado}
+              onVoltar={voltar}
+              onSave={(body) => void salvarPizzas(body)}
+            />
           ) : (
             <div className="lista">
               {listaPerda.map((it) => (
@@ -517,8 +538,8 @@ export function Cozinha() {
               </div>
               <h3>{r.itemName}</h3>
               <p>
-                <span className="pill tipo">{tipoRotulo(r)}</span> {fmt(r.qty, r.unit)} {r.unit}
-                {r.grossQty != null ? ` · bruto ${fmt(r.grossQty)} ${r.grossUnit}` : ""}
+                <span className="pill tipo">{tipoRotulo(r)}</span>{" "}
+                {r.kind === "producao" ? fraseProducao(r) : `${fmt(r.qty, r.unit)} ${r.unit}${r.grossQty != null ? ` · bruto ${fmt(r.grossQty)} ${r.grossUnit}` : ""}`}
               </p>
               <p className="ajuda">{r.personName}{r.reason ? ` · ${r.reason}` : ""}{r.launchedBy ? ` · lançado por ${r.launchedBy}` : ""}</p>
               {r.alertYield ? <p className="aviso fora">Rendimento fora da ficha.</p> : null}
