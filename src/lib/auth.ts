@@ -3,10 +3,14 @@ import { sql } from "./db";
 
 export const SESSAO_SEGUNDOS = 60 * 24 * 60 * 60;
 
+export function normalizarSenha(valor: string): string {
+  return valor.trim().toLowerCase();
+}
+
 export function codigoEquipe(): string | null {
-  const senha = process.env.FRANCISCO_SENHA?.trim() ?? "";
+  const senha = normalizarSenha(process.env.FRANCISCO_SENHA ?? "");
   if (senha !== "") return senha;
-  const v = process.env.FRANCISCO_ACESSO?.trim() ?? "";
+  const v = normalizarSenha(process.env.FRANCISCO_ACESSO ?? "");
   return v === "" ? null : v;
 }
 

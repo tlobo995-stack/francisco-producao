@@ -7,6 +7,7 @@ import {
   loginBloqueado,
   novoToken,
   registrarFalha,
+  normalizarSenha,
   senhaConfere,
 } from "@/lib/auth";
 import { checkCsrf } from "@/lib/guard";
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
     const ip = ipDe(req);
     if (await loginBloqueado(ip)) return json({ erro: "Muitas tentativas. Espere alguns minutos." }, 429);
     const body = objeto(await lerJsonCurto(req, 4_096));
-    const senha = typeof body.senha === "string" ? body.senha : "";
+    const senha = typeof body.senha === "string" ? normalizarSenha(body.senha) : "";
     const codigo = codigoEquipe();
     if (!codigo) return json({ erro: "A senha da equipe ainda não está pronta." }, 503);
     if (senha === "" || !senhaConfere(senha, codigo)) {
