@@ -12,17 +12,19 @@ export async function GET(req: Request) {
   if (negado) return negado;
   try {
     const url = new URL(req.url);
-    const formato = url.searchParams.get("formato") === "csv" ? "csv" : "texto";
+    const pedido = url.searchParams.get("formato");
+    const formato = pedido === "csv" || pedido === "excel" ? pedido : "texto";
     const escopo = url.searchParams.get("escopo") === "tudo" ? "tudo" : "pendente";
     const data = url.searchParams.get("data") ?? undefined;
     const estado = await painel(data);
     const linhas = linhasDoDia(estado.registros, escopo);
-    if (formato === "csv") {
+    if (formato === "csv" || formato === "excel") {
       const corpo = paraCsv(linhas);
+      const excel = formato === "excel";
       return new Response(corpo, {
         headers: {
-          "content-type": "text/csv; charset=utf-8",
-          "content-disposition": `attachment; filename="francisco-${estado.data}.csv"`,
+          "content-type": excel ? "application/vnd.ms-excel; charset=utf-8" : "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="francisco-${estado.data}.${excel ? "xls" : "csv"}"`,
           "cache-control": "no-store",
         },
       });

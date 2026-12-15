@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Cabecalho } from "@/components/Cabecalho";
+import { Icone } from "@/components/Icone";
 
 export function Entrar() {
   const [senha, setSenha] = useState("");
@@ -34,7 +35,9 @@ export function Entrar() {
   return (
     <main className="app">
       <Cabecalho sub="Senha da equipe" />
-      <form onSubmit={enviar} className="grade">
+      <form onSubmit={enviar} className="card entrada">
+        <p className="entrada-icone"><Icone nome="entrar" /></p>
+        <p className="ajuda">A equipe digita a senha uma vez. Este aparelho lembra.</p>
         <label className="campo">
           Senha da equipe
           <input

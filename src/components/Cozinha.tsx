@@ -4,7 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Ajustes } from "@/components/Ajustes";
 import { Cabecalho } from "@/components/Cabecalho";
 import { Formulario } from "@/components/Formulario";
+import { Icone } from "@/components/Icone";
+import { PerdaPizzas } from "@/components/PerdaPizzas";
 import { tipoRotulo } from "@/lib/exportar";
+import { fraseProducao } from "@/lib/producao";
 import { dataLonga } from "@/lib/dates";
 import { fmt } from "@/lib/format";
 import type { Item, Pessoa, Registro } from "@/lib/types";
@@ -113,6 +116,36 @@ export function Cozinha() {
     setBusca("");
   }
 
+  async function salvarPizzas(body: Record<string, unknown>) {
+    setOcupado(true);
+    setErro("");
+    try {
+      const res = await fetch("/api/registros", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...body, kind: "perda" }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as { erro?: string };
+      if (res.status === 401) {
+        location.reload();
+        return;
+      }
+      if (!res.ok) {
+        setErro(payload.erro || "Não salvou. Confira a internet e tente de novo.");
+        return;
+      }
+      setToast("Salvo.");
+      setTela("inicio");
+      setEtapa("lista");
+      setPerdaTipo(null);
+      await carregar(typeof body.data === "string" ? body.data : data);
+    } catch {
+      setErro("Não salvou. Confira a internet e tente de novo.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   async function enviar(body: Record<string, unknown>, confirmarLote = false) {
     if (!item) return;
     setOcupado(true);
@@ -188,7 +221,8 @@ export function Cozinha() {
       pendente: ["Voltar para pendente?", "Ele entra outra vez no texto do que falta lançar.", "Voltar para pendente"],
     } as const;
     const [titulo, textoAcao, ok] = textos[acao];
-    setPessoaModal("");
+    const unico = pessoas.filter((p) => p.active);
+    setPessoaModal(unico.length === 1 ? unico[0].name : "");
     setModal({
       titulo,
       texto: textoAcao,
@@ -245,8 +279,8 @@ export function Cozinha() {
     }
   }
 
-  async function baixar() {
-    const res = await fetch(`/api/exportar?data=${data}&formato=csv&escopo=tudo`);
+  async function baixar(formato: "csv" | "excel") {
+    const res = await fetch(`/api/exportar?data=${data}&formato=${formato}&escopo=tudo`);
     if (res.status === 401) location.reload();
     if (!res.ok) {
       setErro("Não gerou o arquivo.");
@@ -256,7 +290,7 @@ export function Cozinha() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `francisco-${data}.csv`;
+    a.download = formato === "excel" ? `francisco-${data}.xls` : `francisco-${data}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -269,11 +303,11 @@ export function Cozinha() {
     const ativos = itens.filter((i) => i.active && (i.kind === "benef" || i.kind === "pizza25") && buscaOk(`${i.pretty} ${i.shortLabel}`, busca));
     return [
       { titulo: "Massa e molho", sub: "", itens: ativos.filter((i) => i.section === "base") },
-      { titulo: "Filé", sub: "Etapa 1, depois etapa 2", itens: ativos.filter((i) => i.chain === "Filé") },
-      { titulo: "Frango", sub: "Etapa 1, depois etapa 2", itens: ativos.filter((i) => i.chain === "Frango") },
-      { titulo: "Camarão", sub: "Etapa 1, depois etapa 2", itens: ativos.filter((i) => i.chain === "Camarão") },
+      { titulo: "Filé", sub: "1: mignon cru → limpo. 2: limpo → pronto", itens: ativos.filter((i) => i.chain === "Filé") },
+      { titulo: "Frango", sub: "1: peito cru → limpo. 2: limpo → desfiado", itens: ativos.filter((i) => i.chain === "Frango") },
+      { titulo: "Camarão", sub: "1: bruto → limpo. 2: limpo → pronto", itens: ativos.filter((i) => i.chain === "Camarão") },
       { titulo: "Outros preparos", sub: "", itens: ativos.filter((i) => i.section === "recheio") },
-      { titulo: "Pizzas 25 cm Maioca", sub: "", itens: ativos.filter((i) => i.section === "maioca") },
+      { titulo: "Pizzas 25 cm", sub: "", itens: ativos.filter((i) => i.section === "p25") },
     ].filter((g) => g.itens.length > 0);
   }, [itens, busca]);
 
@@ -306,7 +340,7 @@ export function Cozinha() {
   if (!pronto) {
     return (
       <main className="app">
-        <h1 className="marca">Francisco · Produção</h1>
+        <h1 className="marca">Produção · Pizzaria Francisco</h1>
         <p className="sub">Abrindo o dia…</p>
       </main>
     );
@@ -331,17 +365,35 @@ export function Cozinha() {
               }}
             />
           </label>
-          <p className="resumo">
-            {regs.length === 0
-              ? "Nada lançado neste dia."
-              : `${producoes} ${producoes === 1 ? "produção" : "produções"} · ${perdas} ${perdas === 1 ? "perda" : "perdas"} · ${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"}`}
-          </p>
+          {regs.length === 0 ? (
+            <p className="resumo">Nada lançado neste dia.</p>
+          ) : (
+            <div className="resumo-pills">
+              <span className="pill tipo">{producoes} {producoes === 1 ? "produção" : "produções"}</span>
+              <span className="pill alerta">{perdas} {perdas === 1 ? "perda" : "perdas"}</span>
+              <span className="pill pendente">{pendentes} {pendentes === 1 ? "pendente" : "pendentes"}</span>
+            </div>
+          )}
           <div className="grade">
-            <button className="btn" type="button" onClick={() => { setTela("producao"); setEtapa("lista"); setBusca(""); }}>Lançar produção</button>
-            <button className="btn secundario" type="button" onClick={() => { setTela("perda"); setEtapa("escolha"); setPerdaTipo(null); setBusca(""); }}>Lançar perda</button>
-            <button className="btn secundario" type="button" onClick={() => { setTela("contagem"); setEtapa("lista"); setBusca(""); }}>Lançar contagem</button>
-            <button className="btn secundario" type="button" onClick={() => { setTela("dia"); setTexto(""); }}>Consulta</button>
-            <button className="fantasma" type="button" onClick={() => setTela("ajustes")}>Ajustes</button>
+            <button className="acao" type="button" onClick={() => { setTela("producao"); setEtapa("lista"); setBusca(""); }}>
+              <span className="acao-icone"><Icone nome="panela" /></span>
+              <span><strong>Lançar produção</strong><em>Preparos e pizzas 25 cm</em></span>
+            </button>
+            <button className="acao" type="button" onClick={() => { setTela("perda"); setEtapa("escolha"); setPerdaTipo(null); setBusca(""); }}>
+              <span className="acao-icone alerta"><Icone nome="perda" /></span>
+              <span><strong>Lançar perda</strong><em>Preparo, pizza ou insumo</em></span>
+            </button>
+            <button className="acao" type="button" onClick={() => { setTela("contagem"); setEtapa("lista"); setBusca(""); }}>
+              <span className="acao-icone info"><Icone nome="contagem" /></span>
+              <span><strong>Lançar contagem</strong><em>O que tem na cozinha</em></span>
+            </button>
+            <button className="acao" type="button" onClick={() => { setTela("dia"); setTexto(""); }}>
+              <span className="acao-icone ok"><Icone nome="consulta" /></span>
+              <span><strong>Consulta</strong><em>Filtrar, exportar e marcar no Saipos</em></span>
+            </button>
+            <button className="fantasma" type="button" onClick={() => setTela("ajustes")}>
+              <Icone nome="ajustes" /> Ajustes
+            </button>
           </div>
         </div>
       ) : null}
@@ -355,7 +407,7 @@ export function Cozinha() {
               <div className="lista">
                 {g.itens.map((it) => {
                   const n = regs.filter((r) => r.itemId === it.id && r.kind === "producao").length;
-                  const rotulo = it.section === "maioca" && it.kind === "pizza25" ? it.shortLabel : it.pretty;
+                  const rotulo = it.section === "p25" && it.kind === "pizza25" ? it.shortLabel : it.pretty;
                   return (
                     <button key={it.id} className="item" type="button" onClick={() => abrirItem(it)}>
                       <strong>{rotulo}</strong>
@@ -371,24 +423,45 @@ export function Cozinha() {
 
       {tela === "perda" && etapa === "escolha" ? (
         <div className="grade">
-          <button className="btn" type="button" onClick={() => { setPerdaTipo("benef"); setEtapa("lista"); setBusca(""); }}>Preparo</button>
-          <button className="btn secundario" type="button" onClick={() => { setPerdaTipo("pizza"); setEtapa("lista"); setBusca(""); }}>Pizza inteira</button>
-          <button className="btn secundario" type="button" onClick={() => { setPerdaTipo("insumo"); setEtapa("lista"); setBusca(""); }}>Insumo</button>
-          <p className="ajuda">Pizza inteira baixa só a comida da ficha. Caixa, sachê, etiqueta e saco não entram.</p>
+          <button className="acao" type="button" onClick={() => { setPerdaTipo("benef"); setEtapa("lista"); setBusca(""); }}>
+            <span className="acao-icone"><Icone nome="panela" /></span>
+            <span><strong>Preparo</strong><em>O que a cozinha já produziu</em></span>
+          </button>
+          <button className="acao" type="button" onClick={() => { setPerdaTipo("pizza"); setEtapa("lista"); setBusca(""); }}>
+            <span className="acao-icone alerta"><Icone nome="perda" /></span>
+            <span><strong>Pizza inteira</strong><em>25 cm ou pizza da casa</em></span>
+          </button>
+          <button className="acao" type="button" onClick={() => { setPerdaTipo("insumo"); setEtapa("lista"); setBusca(""); }}>
+            <span className="acao-icone info"><Icone nome="contagem" /></span>
+            <span><strong>Insumo</strong><em>Ingrediente ainda cru</em></span>
+          </button>
+          <p className="ajuda">Na pizza da casa, marque os sabores e um motivo só. Entra a comida da ficha, sem caixa, bobina, adesivo e sachê. A de 25 cm baixa a pizza pronta, em unidades.</p>
         </div>
       ) : null}
 
       {tela === "perda" && etapa === "lista" ? (
         <div>
           <input className="busca" type="search" placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
-          <div className="lista">
-            {listaPerda.map((it) => (
-              <button key={it.id} className="item" type="button" onClick={() => abrirItem(it)}>
-                <strong>{it.pretty}</strong>
-                <em>{it.unit}{it.grupo ? ` · ${it.grupo.toLowerCase()}` : ""}</em>
-              </button>
-            ))}
-          </div>
+          {perdaTipo === "pizza" ? (
+            <PerdaPizzas
+              itens={listaPerda}
+              pessoas={pessoas}
+              dataInicial={data}
+              hoje={hoje}
+              ocupado={ocupado}
+              onVoltar={voltar}
+              onSave={(body) => void salvarPizzas(body)}
+            />
+          ) : (
+            <div className="lista">
+              {listaPerda.map((it) => (
+                <button key={it.id} className="item" type="button" onClick={() => abrirItem(it)}>
+                  <strong>{it.pretty}</strong>
+                  <em>{it.unit}{it.grupo ? ` · ${it.grupo.toLowerCase()}` : ""}</em>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ) : null}
 
@@ -448,7 +521,8 @@ export function Cozinha() {
           </div>
           <div className="grade" style={{ marginBottom: 14 }}>
             <button className="btn" type="button" onClick={() => void copiar()}>Copiar o que falta lançar</button>
-            <button className="btn secundario" type="button" onClick={() => void baixar()}>Baixar Excel do dia</button>
+            <button className="btn secundario" type="button" onClick={() => void baixar("csv")}>Baixar CSV</button>
+            <button className="btn secundario" type="button" onClick={() => void baixar("excel")}>Baixar Excel do dia</button>
           </div>
           {texto ? <pre className="texto-copia">{texto}</pre> : null}
           {diaFiltrado.length === 0 ? <p className="resumo">Nada neste filtro.</p> : null}
@@ -464,8 +538,8 @@ export function Cozinha() {
               </div>
               <h3>{r.itemName}</h3>
               <p>
-                <span className="pill tipo">{tipoRotulo(r)}</span> {fmt(r.qty, r.unit)} {r.unit}
-                {r.grossQty != null ? ` · bruto ${fmt(r.grossQty)} ${r.grossUnit}` : ""}
+                <span className="pill tipo">{tipoRotulo(r)}</span>{" "}
+                {r.kind === "producao" ? fraseProducao(r) : `${fmt(r.qty, r.unit)} ${r.unit}${r.grossQty != null ? ` · bruto ${fmt(r.grossQty)} ${r.grossUnit}` : ""}`}
               </p>
               <p className="ajuda">{r.personName}{r.reason ? ` · ${r.reason}` : ""}{r.launchedBy ? ` · lançado por ${r.launchedBy}` : ""}</p>
               {r.alertYield ? <p className="aviso fora">Rendimento fora da ficha.</p> : null}

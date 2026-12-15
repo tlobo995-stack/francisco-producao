@@ -1,5 +1,7 @@
 "use client";
 
+import { Icone } from "@/components/Icone";
+
 export function Cabecalho({
   sub,
   onVoltar,
@@ -11,15 +13,12 @@ export function Cabecalho({
     <header className="cabeca">
       {onVoltar ? (
         <button className="voltar" type="button" onClick={onVoltar}>
+          <Icone nome="voltar" />
           Voltar
         </button>
       ) : null}
-      <div className="marca-bola" aria-hidden="true">
-        F
-      </div>
-      <div>
-        <p className="olho">Pizzaria Francisco</p>
-        <h1>Produção</h1>
+      <div className="cabeca-texto">
+        <h1>Produção · Pizzaria Francisco</h1>
         {sub ? <p className="sub">{sub}</p> : null}
       </div>
     </header>

@@ -3,8 +3,14 @@ import { sql } from "./db";
 
 export const SESSAO_SEGUNDOS = 60 * 24 * 60 * 60;
 
+export function normalizarSenha(valor: string): string {
+  return valor.trim().toLowerCase();
+}
+
 export function codigoEquipe(): string | null {
-  const v = process.env.FRANCISCO_ACESSO?.trim() ?? "";
+  const senha = normalizarSenha(process.env.FRANCISCO_SENHA ?? "");
+  if (senha !== "") return senha;
+  const v = normalizarSenha(process.env.FRANCISCO_ACESSO ?? "");
   return v === "" ? null : v;
 }
 
@@ -73,9 +79,10 @@ export async function encerrarSessao(token: string): Promise<void> {
   await sql(`delete from sessions where token_hash = $1`, [hashToken(token)]);
 }
 
-export function ipDe(req: Request): string {
-  const xf = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
-  return (xf || "local").slice(0, 80);
+export function ipDe(_req: Request): string {
+  // Uma conta só para a equipe. Endereços no pedido (X-Forwarded-For e semelhantes)
+  // não separam o limite: trocar o cabeçalho não recomeça as tentativas.
+  return "equipe";
 }
 
 export async function loginBloqueado(ip: string): Promise<boolean> {

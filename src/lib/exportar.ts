@@ -1,4 +1,5 @@
 import { fmt } from "./format";
+import { fraseProducao } from "./producao";
 import type { Registro } from "./types";
 
 export type Linha = {
@@ -32,6 +33,28 @@ export function linhasDoDia(regs: Registro[], escopo: "pendente" | "tudo"): Linh
   for (const r of lista) {
     if (escopo === "pendente" && r.status !== "pendente") continue;
     if (r.kind === "perda" && r.lossKind === "pizza" && r.breakdown && r.breakdown.length > 0) {
+      const pronta =
+        r.breakdown.length === 1 &&
+        r.breakdown[0].unit === "UN" &&
+        r.breakdown[0].saiposId != null &&
+        r.breakdown[0].saiposId !== "" &&
+        r.breakdown[0].saiposId === r.saiposId;
+      if (pronta) {
+        linhas.push({
+          data: r.eventDate,
+          hora: r.eventTime,
+          tipo: "Avaria",
+          item: r.itemName,
+          saiposId: r.saiposId ?? "",
+          qty: r.qty,
+          unit: "UN",
+          pessoa: r.personName,
+          status: statusTexto(r.status),
+          motivo: r.reason ?? "",
+          detalhe: "pizza pronta 25 cm · sem ingredientes",
+        });
+        continue;
+      }
       for (const f of r.breakdown) {
         linhas.push({
           data: r.eventDate,
@@ -50,9 +73,11 @@ export function linhasDoDia(regs: Registro[], escopo: "pendente" | "tudo"): Linh
       continue;
     }
     const detalhe =
-      r.grossQty != null
-        ? `Peso bruto ${fmt(r.grossQty)} ${r.grossUnit ?? ""} · peso limpo ${fmt(r.qty, r.unit)} ${r.unit}`
-        : "";
+      r.kind === "producao"
+        ? fraseProducao(r)
+        : r.grossQty != null
+          ? `Peso bruto ${fmt(r.grossQty)} ${r.grossUnit ?? ""} · peso limpo ${fmt(r.qty, r.unit)} ${r.unit}`
+          : "";
     linhas.push({
       data: r.eventDate,
       hora: r.eventTime,
@@ -95,6 +120,10 @@ export function paraTexto(data: string, linhas: Linha[], escopo: "pendente" | "t
     return `Francisco · Produção\n${titulo}\n\nNada pendente neste dia.\n`;
   }
   const rows = linhas.map((l) => {
+    if (l.tipo === "Produção" && l.detalhe) {
+      const id = l.saiposId ? ` · ID ${l.saiposId}` : "";
+      return `${l.detalhe}${id} · ${l.pessoa}`;
+    }
     const id = l.saiposId ? `ID ${l.saiposId}` : "sem ID";
     const extra = [l.detalhe, l.motivo].filter(Boolean).join(" · ");
     const fim = extra ? ` · ${extra}` : "";

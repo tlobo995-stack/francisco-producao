@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { dataLonga } from "@/lib/dates";
 import { campo, fmt, parseQuantidade } from "@/lib/format";
 import type { Item, Pessoa, Registro } from "@/lib/types";
+import { modoProducao } from "@/lib/producao";
 import { expandirComida, limiteReceitas, receitas, rendimento, textoDesvio } from "@/lib/yield";
 
 export function Formulario({
@@ -28,40 +29,45 @@ export function Formulario({
   onSave: (body: Record<string, unknown>) => void;
 }) {
   const [data, setData] = useState(registro?.eventDate ?? dataInicial);
-  const [pessoa, setPessoa] = useState(registro?.personName ?? "");
+  const ativosIniciais = pessoas.filter((p) => p.active);
+  const [pessoa, setPessoa] = useState(
+    registro?.personName ?? (ativosIniciais.length === 1 ? ativosIniciais[0].name : ""),
+  );
   const [bruto, setBruto] = useState(campo(registro?.grossQty, registro?.grossUnit ?? item.principalUnit ?? "KG"));
   const [qty, setQty] = useState(campo(registro?.qty, registro?.unit ?? item.unit));
   const [motivo, setMotivo] = useState(registro?.reason ?? "");
   const [erro, setErro] = useState("");
-  const producaoPeso = modo === "producao" && item.kind === "benef";
-  const unidadeBruto = item.principalUnit === "UN" ? "UN" : item.principalUnit === "L" ? "L" : "KG";
+  const ficha = modo === "producao" ? modoProducao(item) : null;
+  const pedeEntrada = ficha != null && ficha.tipo !== "quantidade";
   const ativos = pessoas.filter((p) => p.active);
 
   const previa = useMemo(() => {
-    if (!producaoPeso || item.principalQty == null || item.yieldQty == null) return null;
-    const b = parseQuantidade(bruto, unidadeBruto);
+    if (!ficha || ficha.tipo === "quantidade" || item.principalQty == null || item.yieldQty == null) return null;
+    const b = parseQuantidade(bruto, "KG");
     const l = parseQuantidade(qty, item.unit);
     if (b == null || l == null) return null;
-    const conta = rendimento(b, l, item.principalQty, item.yieldQty);
-    const usadas = receitas(b, l, item.principalQty, item.yieldQty);
+    const base = ficha.tipo === "receitas" ? 1 : item.principalQty;
+    const conta = rendimento(b, l, base, item.yieldQty);
+    const usadas = receitas(b, l, base, item.yieldQty);
     const limite = item.batchRecipes ?? limiteReceitas(item.principalQty, item.kind) ?? 0;
     return { ...conta, usadas, limite, lote: usadas > limite + 1e-9 };
-  }, [producaoPeso, item, bruto, qty, unidadeBruto]);
+  }, [ficha, item, bruto, qty]);
 
   const comidas = useMemo(() => {
-    if (modo !== "perda" || (item.kind !== "pizza" && item.kind !== "pizza25")) return [];
+    if (modo !== "perda" || item.kind !== "pizza") return [];
     const n = parseQuantidade(qty, "UN");
     if (n == null) return [];
     return expandirComida(item.foods, n);
   }, [modo, item, qty]);
+  const unidadesProntas = modo === "perda" && item.kind === "pizza25" ? parseQuantidade(qty, "UN") : null;
 
   function salvar() {
     if (!pessoa) {
       setErro("Escolha quem está lançando.");
       return;
     }
-    if (producaoPeso && parseQuantidade(bruto, unidadeBruto) == null) {
-      setErro("Informe o peso bruto.");
+    if (pedeEntrada && parseQuantidade(bruto, "KG") == null) {
+      setErro(ficha?.tipo === "receitas" ? "Informe quantas receitas." : "Informe o peso em kg. Pode usar vírgula.");
       return;
     }
     if (parseQuantidade(qty, item.unit) == null) {
@@ -77,24 +83,20 @@ export function Formulario({
       itemId: item.id,
       data,
       pessoa,
-      bruto: producaoPeso ? bruto : undefined,
+      bruto: pedeEntrada ? bruto : undefined,
       qty,
       motivo: modo === "perda" ? motivo.trim() : undefined,
     });
   }
 
-  const tituloQty = producaoPeso ? "Peso limpo" : "Quantidade";
+  const tituloQty = ficha && ficha.tipo !== "quantidade" ? ficha.saida : "Quantidade";
 
   return (
     <div>
       <h2 className="secao">{item.pretty}</h2>
       {item.chain ? <p className="ficha">Etapa {item.chainStep} · {item.chainLabel}</p> : null}
       {item.fichaDate ? <p className="ficha">{item.fichaDate}</p> : null}
-      {producaoPeso && item.principalQty != null && item.yieldQty != null ? (
-        <p className="ficha">
-          Ficha: {fmt(item.principalQty)} {unidadeBruto} de {item.principalPretty || item.principalName} rende {fmt(item.yieldQty, item.unit)} {item.unit}.
-        </p>
-      ) : null}
+      {ficha?.ficha ? <p className="ficha">{ficha.ficha}</p> : null}
       {item.othersText ? <p className="ficha">Na ficha também: {item.othersText}.</p> : null}
 
       <label className="campo">
@@ -113,18 +115,20 @@ export function Formulario({
         ))}
       </div>
 
-      {producaoPeso ? (
+      {pedeEntrada && ficha ? (
         <label className="campo">
-          Peso bruto
-          <input inputMode={unidadeBruto === "UN" ? "numeric" : "decimal"} value={bruto} onChange={(e) => setBruto(e.target.value)} placeholder="0" autoComplete="off" />
-          <span className="ajuda">Unidade fixa: {unidadeBruto}</span>
+          {ficha.entrada}
+          <input inputMode="decimal" value={bruto} onChange={(e) => setBruto(e.target.value)} placeholder="0" autoComplete="off" />
+          <span className="ajuda">{ficha.tipo === "receitas" ? "Pode usar vírgula." : "Em kg, não em gramas. Pode usar vírgula."}</span>
         </label>
       ) : null}
 
       <label className="campo">
         {tituloQty}
         <input inputMode={item.unit === "UN" ? "numeric" : "decimal"} value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0" autoComplete="off" />
-        <span className="ajuda">Unidade fixa: {item.unit}</span>
+        <span className="ajuda">
+          {item.unit === "UN" ? "Em unidades, número inteiro." : "Em kg, não em gramas. Pode usar vírgula."}
+        </span>
       </label>
 
       {modo === "perda" ? (
@@ -140,6 +144,14 @@ export function Formulario({
             ? `Fora da ficha (${textoDesvio(previa.desvio)}). Esperado ${fmt(previa.esperado, item.unit)} ${item.unit}. Dá para salvar mesmo assim.`
             : `Rendimento ${textoDesvio(previa.desvio)}. Esperado ${fmt(previa.esperado, item.unit)} ${item.unit}.`}
           {previa.lote ? ` Lote grande: cerca de ${fmt(previa.usadas)} receitas. Ao salvar, confirme se digitou certo.` : ""}
+        </div>
+      ) : null}
+
+      {unidadesProntas != null ? (
+        <div className="card">
+          <strong>Baixa a pizza pronta, sem os ingredientes</strong>
+          <p>{item.pretty}: {fmt(unidadesProntas, "UN")} UN</p>
+          <p className="ajuda">Cada unidade lançada baixa 1 UN da pizza 25 cm deste sabor.</p>
         </div>
       ) : null}
 
